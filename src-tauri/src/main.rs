@@ -1,6 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use std::fs;
 use std::io::{self, Read, Write};
@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-mod powershell;
+mod network;
+mod support;
 
 const APP_DIR_NAME: &str = "NexaLink Monitor";
 const LEGACY_APP_DIR_NAME: &str = "PC Network Tool";
@@ -186,59 +187,6 @@ fn is_portable_executable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Summary {
-    public_ip: String,
-    default_adapter: String,
-    adapter_count: usize,
-    connection_count: usize,
-    established_count: usize,
-    listening_count: usize,
-}
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct Adapter {
-    name: String,
-    status: String,
-    ipv4: String,
-    ipv6: String,
-    gateway: String,
-    dns: String,
-    mac: String,
-    dhcp: String,
-    is_default: bool,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Connection {
-    protocol: String,
-    local_address: String,
-    local_port: String,
-    remote_address: String,
-    remote_port: String,
-    state: String,
-    pid: String,
-    process: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ConnectionSnapshot {
-    established_count: usize,
-    listening_count: usize,
-    connections: Vec<Connection>,
-}
-
-#[derive(Serialize)]
-struct NetworkInfo {
-    summary: Summary,
-    adapters: Vec<Adapter>,
-    connections: Vec<Connection>,
-}
-
 fn parse_public_ip(bytes: &[u8]) -> Option<String> {
     let value: Value = serde_json::from_slice(bytes).ok()?;
     value["ip"]
@@ -248,13 +196,14 @@ fn parse_public_ip(bytes: &[u8]) -> Option<String> {
         .map(|ip| ip.to_string())
 }
 
-fn get_public_ip() -> String {
+fn fetch_public_ip() -> Result<String, String> {
     let fetch = || -> Option<String> {
         let client = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(3))
             .timeout(Duration::from_secs(5))
             .redirect(reqwest::redirect::Policy::none())
             .https_only(true)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .build()
             .ok()?;
         let response = client
@@ -273,156 +222,84 @@ fn get_public_ip() -> String {
         }
         parse_public_ip(&bytes)
     };
-    fetch().unwrap_or_else(|| "-".to_string())
+    fetch().ok_or_else(|| "ipify から取得できません。インターネット接続を確認してください。".into())
 }
 
-fn get_adapters() -> Result<Vec<Adapter>, String> {
-    let script = r#"
-$adapters = Get-NetAdapter -IncludeHidden | Sort-Object InterfaceIndex
-$configs = Get-NetIPConfiguration -All
-$dhcps = Get-NetIPInterface -AddressFamily IPv4
-$activeIndexes = @($adapters | Where-Object Status -eq 'Up' | ForEach-Object InterfaceIndex)
-$interfaceMetrics = @{}
-foreach ($interface in $dhcps) {
-  $interfaceMetrics[$interface.InterfaceIndex] = $interface.InterfaceMetric
-}
-$defaultRoute = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -PolicyStore ActiveStore -ErrorAction SilentlyContinue |
-  Where-Object { $activeIndexes -contains $_.InterfaceIndex } |
-  Sort-Object @{ Expression = { [long]$_.RouteMetric + [long]$interfaceMetrics[$_.InterfaceIndex] } }, InterfaceIndex |
-  Select-Object -First 1
-
-$result = foreach ($adapter in $adapters) {
-  $cfg = $configs | Where-Object { $_.InterfaceIndex -eq $adapter.InterfaceIndex } | Select-Object -First 1
-  $dhcp = $dhcps | Where-Object { $_.InterfaceIndex -eq $adapter.InterfaceIndex } | Select-Object -First 1
-
-  [PSCustomObject]@{
-    name = $adapter.Name
-    status = [string]$adapter.Status
-    ipv4 = (($cfg.IPv4Address | ForEach-Object { $_.IPAddress }) -join ', ')
-    ipv6 = (($cfg.IPv6Address | ForEach-Object { $_.IPAddress }) -join ', ')
-    gateway = (($cfg.IPv4DefaultGateway | ForEach-Object { $_.NextHop }) -join ', ')
-    dns = (($cfg.DNSServer.ServerAddresses) -join ', ')
-    mac = [string]$adapter.MacAddress
-    dhcp = if ($dhcp) { [string]$dhcp.Dhcp } else { 'Unknown' }
-    isDefault = [bool]($adapter.InterfaceIndex -eq $defaultRoute.InterfaceIndex)
-  }
+#[tauri::command]
+async fn get_public_ip() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(fetch_public_ip)
+        .await
+        .map_err(|_| "公開 IP の取得に失敗しました。")?
 }
 
-$result | ConvertTo-Json -Depth 4
-"#;
-
-    let raw = powershell::run(script)?;
-    if raw.is_empty() {
-        return Ok(vec![]);
-    }
-
-    let value: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
-    let list = match value {
-        Value::Array(items) => items,
-        one => vec![one],
+#[tauri::command]
+async fn save_csv(
+    window: tauri::WebviewWindow,
+    content: String,
+    adapters: bool,
+) -> Result<bool, String> {
+    let name = if adapters {
+        "NexaLink-Adapters.csv"
+    } else {
+        "NexaLink-Connections.csv"
     };
-
-    let mut adapters = Vec::new();
-
-    for item in list {
-        adapters.push(Adapter {
-            name: item["name"].as_str().unwrap_or("-").to_string(),
-            status: item["status"].as_str().unwrap_or("-").to_string(),
-            ipv4: item["ipv4"].as_str().unwrap_or("-").to_string(),
-            ipv6: item["ipv6"].as_str().unwrap_or("-").to_string(),
-            gateway: item["gateway"].as_str().unwrap_or("-").to_string(),
-            dns: item["dns"].as_str().unwrap_or("-").to_string(),
-            mac: item["mac"].as_str().unwrap_or("-").to_string(),
-            dhcp: item["dhcp"].as_str().unwrap_or("-").to_string(),
-            is_default: item["isDefault"].as_bool().unwrap_or(false),
-        });
-    }
-
-    Ok(adapters)
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = rfd::FileDialog::new()
+            .set_parent(&window)
+            .set_title("CSV を保存")
+            .add_filter("CSV", &["csv"])
+            .set_file_name(name)
+            .save_file()
+        else {
+            return Ok(false);
+        };
+        write_csv(&path, &content)?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "CSV 出力に失敗しました。")?
 }
 
-fn get_connections() -> Result<ConnectionSnapshot, String> {
-    let script = r#"
-$conns = @(Get-NetTCPConnection | Where-Object { $_.State -in @('Listen','Established') })
-$processNames = @{}
-$result = @(
-  foreach ($c in ($conns | Select-Object -First 100)) {
-    if (-not $processNames.ContainsKey($c.OwningProcess)) {
-      $process = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
-      $processNames[$c.OwningProcess] = if ($process) { [string]$process.ProcessName } else { '-' }
+fn write_csv(path: &Path, content: &str) -> Result<(), String> {
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"))
+    {
+        return Err("拡張子が .csv のファイルを指定してください。".into());
     }
-    [PSCustomObject]@{
-      protocol = 'tcp'
-      localAddress = [string]$c.LocalAddress
-      localPort = [string]$c.LocalPort
-      remoteAddress = [string]$c.RemoteAddress
-      remotePort = [string]$c.RemotePort
-      state = [string]$c.State
-      pid = [string]$c.OwningProcess
-      process = $processNames[$c.OwningProcess]
-    }
-  }
-)
-
-[PSCustomObject]@{
-  establishedCount = @($conns | Where-Object State -eq 'Established').Count
-  listeningCount = @($conns | Where-Object State -eq 'Listen').Count
-  connections = $result
-} | ConvertTo-Json -Depth 4 -Compress
-"#;
-
-    let raw = powershell::run(script)?;
-    serde_json::from_str(&raw).map_err(|error| error.to_string())
+    fs::write(path, format!("\u{feff}{content}")).map_err(|e| format!("保存できませんでした。{e}"))
 }
 
 #[tauri::command]
 async fn get_network_info(
     requests: tauri::State<'_, NetworkRequestState>,
-) -> Result<NetworkInfo, String> {
+) -> Result<network::Snapshot, String> {
     let guard = requests.acquire()?;
     tauri::async_runtime::spawn_blocking(move || {
         // Keep the gate until the worker finishes, even if the IPC future is dropped.
         let _guard = guard;
-        collect_network_info()
+        network::collect()
     })
     .await
-    .map_err(|_| "情報取得処理を完了できませんでした。再取得してください。".to_string())?
-}
-
-fn collect_network_info() -> Result<NetworkInfo, String> {
-    let adapters = get_adapters()?;
-    let ConnectionSnapshot {
-        established_count,
-        listening_count,
-        connections,
-    } = get_connections()?;
-    let public_ip = get_public_ip();
-
-    let default_adapter = adapters
-        .iter()
-        .find(|x| x.is_default)
-        .map(|x| x.name.clone())
-        .unwrap_or_else(|| "-".to_string());
-
-    let summary = Summary {
-        public_ip,
-        default_adapter,
-        adapter_count: adapters.len(),
-        connection_count: established_count + listening_count,
-        established_count,
-        listening_count,
-    };
-
-    Ok(NetworkInfo {
-        summary,
-        adapters,
-        connections,
-    })
+    .map_err(|_| "情報取得処理を完了できませんでした。再取得してください。".to_string())
 }
 
 #[tauri::command]
 fn get_storage_info(paths: tauri::State<'_, RuntimePaths>) -> RuntimePaths {
     paths.inner().clone()
+}
+
+fn self_test(paths: &RuntimePaths) -> bool {
+    paths.portable && std::env::args_os().skip(1).any(|arg| arg == "--self-test")
+}
+
+// Only a portable process explicitly started for package verification may
+// exit via this command. No addresses or process details leave the app.
+#[tauri::command]
+fn finish_self_test(app: tauri::AppHandle, paths: tauri::State<'_, RuntimePaths>, ok: bool) {
+    if self_test(&paths) {
+        app.exit(if ok { 0 } else { 2 });
+    }
 }
 
 fn main() {
@@ -436,6 +313,7 @@ fn main() {
     tauri::Builder::default()
         .manage(runtime_paths)
         .manage(NetworkRequestState::default())
+        .manage(support::FeedbackState::default())
         .setup(move |app| {
             let window_config = app
                 .config()
@@ -443,12 +321,28 @@ fn main() {
                 .windows
                 .first()
                 .ok_or("main window configuration is missing")?;
-            tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
-                .data_directory(setup_paths.session_data.clone())
-                .build()?;
+            let mut builder =
+                tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
+                    .data_directory(setup_paths.session_data.clone());
+            if self_test(&setup_paths) {
+                builder = builder
+                    .visible(false)
+                    .initialization_script("window.__NEXALINK_SELF_TEST__ = true;");
+            }
+            builder.build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_network_info, get_storage_info])
+        .invoke_handler(tauri::generate_handler![
+            get_network_info,
+            get_storage_info,
+            get_public_ip,
+            save_csv,
+            support::get_support_info,
+            support::send_feedback,
+            support::check_update,
+            support::open_releases,
+            finish_self_test
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -456,6 +350,25 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn csv_for_excel_and_extension_validation() {
+        let path = std::env::temp_dir().join(format!(
+            "nexalink-{}-{}.csv",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let bad = path.with_extension("txt");
+        assert!(write_csv(&bad, "invalid").is_err());
+        assert!(!bad.exists());
+        write_csv(&path, "時刻,種類\r\n").unwrap();
+        let data = fs::read(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        assert_eq!(data, "\u{feff}時刻,種類\r\n".as_bytes());
+    }
 
     #[test]
     fn rejects_duplicate_requests_and_releases_after_error() {

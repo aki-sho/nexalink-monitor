@@ -35,8 +35,6 @@ jobs:
             throw 'The release tag must match the app version'
           }
 
-          npm.cmd test
-          if ($LASTEXITCODE -ne 0) { throw 'Application tests failed' }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/new-signing-certificate.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Development signing certificate setup failed' }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1 -SelfSigned
@@ -58,20 +56,7 @@ jobs:
             }
           }
 
-          $smokeFolder = Join-Path $env:RUNNER_TEMP 'nexalink-startup'
-          New-Item -ItemType Directory -Path $smokeFolder | Out-Null
-          $portable = Join-Path $smokeFolder $binaries[1]
-          Copy-Item -LiteralPath (Join-Path 'dist' $binaries[1]) -Destination $portable
-          $application = Start-Process -FilePath $portable -WorkingDirectory $smokeFolder -WindowStyle Hidden -PassThru
-          try {
-            if ($application.WaitForExit(5000)) { throw "Portable app exited at startup with code $($application.ExitCode)" }
-            $settingsPath = Join-Path $smokeFolder 'NexaLink-Monitor-PortableData/config/settings.json'
-            $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
-            if ($settings.version -ne $app.version) { throw 'Portable settings version does not match the release' }
-          } finally {
-            if (-not $application.HasExited) { Stop-Process -Id $application.Id }
-          }
-
+          # The build script tests the packaged WebView2 with a fresh portable profile.
           $files = @(Get-ChildItem -LiteralPath 'dist' -File | ForEach-Object {
             @{
               name = $_.Name

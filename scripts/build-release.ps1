@@ -53,6 +53,11 @@ $stagingCreated = $false
 
 Push-Location $root
 try {
+  $npmVersion = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
+  $cargoVersion = (Get-Content -LiteralPath 'src-tauri\Cargo.toml' | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+  if ($version -ne $npmVersion -or $version -ne $cargoVersion) { throw 'Release versions do not match.' }
+  npm.cmd test
+  if ($LASTEXITCODE -ne 0) { throw 'Application tests failed.' }
   npm run tauri:build -- --config $buildConfigurationPath -- --locked
   if ($LASTEXITCODE -ne 0) { throw "Tauri build failed with exit code $LASTEXITCODE" }
 
@@ -106,16 +111,14 @@ $(if ($SelfSigned) { 'This certificate is self-signed. Windows does not trust th
 
   foreach ($name in @($setupName, $portableName, $zipName)) {
     $artifact = Join-Path $stagingRoot $name
-    $algorithm = [Security.Cryptography.SHA256]::Create()
-    $stream = [IO.File]::OpenRead($artifact)
-    try {
-      $hash = ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '').ToLowerInvariant()
-    } finally {
-      $stream.Dispose()
-      $algorithm.Dispose()
-    }
+    $hash = Get-ReleaseSha256 -LiteralPath $artifact
     Set-Content -LiteralPath "$artifact.sha256" -Value "$hash  $name" -Encoding ascii -NoNewline
   }
+  # Scan the signed artifacts and the uncompressed ZIP contents before publishing.
+  $scanFiles = @(Get-ChildItem -LiteralPath $stagingRoot -File -Recurse | Select-Object -ExpandProperty FullName)
+  & node (Join-Path $PSScriptRoot 'check-distribution.mjs') @scanFiles
+  if ($LASTEXITCODE -ne 0) { throw "Distribution privacy check failed (exit $LASTEXITCODE)." }
+  & (Join-Path $PSScriptRoot 'test-package.ps1') -Directory $stagingRoot -Version $version -Thumbprint $certificate.Thumbprint -SelfSigned:$SelfSigned
   # Publish verified files only; preserve other releases and PortableData.
   Get-ChildItem -LiteralPath $stagingRoot -File | ForEach-Object {
     Move-Item -LiteralPath $_.FullName -Destination (Join-Path $dist $_.Name) -Force

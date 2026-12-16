@@ -1,52 +1,256 @@
 :root {
   color-scheme: dark;
-  --canvas: #0e192a;
-  --panel: #17253a;
-  --panel-border: #304662;
-  --table-head: #22354e;
-  --line: #2b405a;
+  --canvas: #0b1220;
+  --panel: #121e31;
+  --field: #0d182a;
+  --border: #293951;
+  --line: #233249;
   --text: #edf4ff;
-  --muted: #aec1d8;
-  --blue: #66aaff;
-  --yellow: #ffcf25;
-  --success: #42d7a2;
-  --danger: #ffadad;
+  --muted: #a0b0c8;
+  --blue: #77b4ff;
+  --green: #39d6b7;
+  --purple: #b29bff;
+  --red: #ff9c9e;
+  --gutter: clamp(16px, 2.6vw, 44px);
 }
-
 * {
   box-sizing: border-box;
 }
-
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0;
   background: var(--canvas);
   color: var(--text);
-  font: 15px/1.55 "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
+  font:
+    14px/1.55 "Segoe UI",
+    "Yu Gothic UI",
+    Meiryo,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
 }
-
 h1,
 h2,
+h3,
 p,
 dl,
 dd {
   margin: 0;
 }
-
-a {
+h1 {
+  font-size: 23px;
+  letter-spacing: 0.02em;
+}
+h2 {
+  font-size: 16px;
+}
+h3 {
+  font-size: 14px;
+  margin: 18px 0 10px;
+}
+p {
+  color: var(--muted);
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+h2 span {
+  font:
+    13px "Segoe UI",
+    "Yu Gothic UI",
+    sans-serif;
+  color: var(--muted);
+  margin-left: 8px;
+}
+a,
+button,
+input,
+select {
+  font: inherit;
   color: inherit;
 }
-
+a {
+  text-decoration: none;
+}
+button,
+select,
+input:not([type="checkbox"]),
+.search {
+  border-radius: 7px;
+  font-size: 13px;
+  height: 34px;
+  min-width: 0;
+  padding: 0 11px;
+  border: 1px solid #344661;
+  background: var(--field);
+}
+select {
+  text-overflow: ellipsis;
+  padding: 0 7px;
+  cursor: pointer;
+}
+button,
+.check,
+summary {
+  cursor: pointer;
+}
 button {
-  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  background: #1b2b43;
+  font-weight: 600;
 }
-
+button:hover:enabled,
+select:hover {
+  background: #253a59;
+  border-color: #6686ac;
+}
+button:disabled,
+select:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+button.primary {
+  color: white;
+  background: #2169df;
+  border-color: #3980f2;
+}
+button.primary:hover:enabled {
+  background: #3181f7;
+}
+.bare,
+.link {
+  background: transparent;
+  border-color: transparent;
+}
+.link,
+a:not(.brand, nav a) {
+  color: var(--blue);
+  font-size: 13px;
+}
+button.link {
+  padding: 0 3px;
+}
+button.link:hover:enabled,
+a:hover {
+  color: #b9d8ff;
+  background: transparent;
+  border-color: transparent;
+}
+input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #438dff;
+  margin: 0;
+  cursor: pointer;
+}
+input::placeholder {
+  color: #8b9cb7;
+}
 :focus-visible {
-  outline: 2px solid var(--yellow);
-  outline-offset: 3px;
+  outline: 2px solid #72b3ff;
+  outline-offset: 2px;
 }
-
 .icon {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.positive {
+  color: var(--green);
+}
+.blue {
+  color: var(--blue);
+}
+.purple {
+  color: var(--purple);
+}
+.negative {
+  color: var(--red);
+}
+.warning {
+  color: #ffbf80;
+}
+.error {
+  margin-bottom: 14px;
+  color: #ffbcad;
+  padding: 10px 16px;
+  background: #442833;
+  border: 1px solid #935551;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 28px;
+}
+.check,
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #d3dff3;
+}
+.field {
+  margin: 8px 0 20px;
+  display: flex;
+}
+details {
+  padding: 12px 0;
+}
+summary {
+  color: var(--blue);
+}
+dialog {
+  width: min(860px, 94vw);
+  max-height: 88vh;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 14px;
+  border: 1px solid #425370;
+  padding: 18px 22px 22px;
+  box-shadow: 0 24px 100px #0008;
+}
+dialog:not(:has(table)) {
+  width: min(500px, 92vw);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: #030b19b0;
+}
+#modalBody {
+  overflow: auto;
+  padding: 2px 4px;
+}
+#modalBody .table-wrap,
+#historyBody .table-wrap {
+  max-height: 42vh;
+}
+.dialog-actions:not(:empty) {
+  display: flex;
+  margin-top: 20px;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#toast {
+  position: fixed;
+  z-index: 10;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+  border-radius: 10px;
+  box-shadow: 0 8px 40px #0005;
+  border: 1px solid #426188;
+  color: white;
+  background: #1c3554;
 }

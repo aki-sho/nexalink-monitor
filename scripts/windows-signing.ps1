@@ -1,6 +1,21 @@
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1')
 
+function Get-ReleaseSha256 {
+  param([Parameter(Mandatory)][string]$LiteralPath)
+  $algorithm = [Security.Cryptography.SHA256]::Create()
+  try {
+    $stream = [IO.File]::OpenRead($LiteralPath)
+    try {
+      return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '').ToLowerInvariant()
+    } finally {
+      $stream.Dispose()
+    }
+  } finally {
+    $algorithm.Dispose()
+  }
+}
+
 function Get-ReleaseCertificate {
   param([Parameter(Mandatory)][string]$Thumbprint)
   if ($Thumbprint -notmatch '^[0-9a-fA-F]{40}$') {

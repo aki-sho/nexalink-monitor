@@ -1,74 +1,149 @@
 .table-wrap {
   overflow: auto;
-  border-radius: 8px;
-  scrollbar-color: #4a627e #17253a;
+  scrollbar-color: #475f80 #101b2e;
+  scrollbar-gutter: stable;
+  overscroll-behavior-x: contain;
 }
-
-.adapter-panel .table-wrap {
-  max-height: 236px;
+#portsRoot {
+  max-height: max(330px, calc(100vh - 556px));
 }
-
-.connections-panel .table-wrap {
-  max-height: 460px;
+#adapterList {
+  max-height: 285px;
+  margin-top: 13px;
 }
-
 table {
-  width: 100%;
-  min-width: 680px;
   border-spacing: 0;
+  width: 100%;
+  text-align: left;
   font-size: 13px;
 }
-
 th,
 td {
   padding: 9px 11px;
+  white-space: nowrap;
   border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
 }
-
 th {
   position: sticky;
   top: 0;
-  background: var(--table-head);
-  color: #d4e2f4;
-  font-weight: 650;
-  white-space: nowrap;
+  background: #1b2b43;
+  color: #b9c9e2;
+  font-weight: 600;
+  z-index: 1;
+  font-size: 12px;
 }
-
+th button {
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+  height: 24px;
+  gap: 4px;
+}
+th button span {
+  opacity: 0.48;
+}
+th:not([aria-sort="none"]) button {
+  color: var(--blue);
+}
+th:not([aria-sort="none"]) button span {
+  opacity: 1;
+}
 td {
-  color: #d7e4f4;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  color: #d4e0f2;
+  max-width: 350px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-
-tr:last-child td {
-  border-bottom: 0;
+tbody tr:hover {
+  background: #1b2e48;
 }
-
-tbody tr:hover td {
-  background: #ffffff06;
+tr.chosen,
+tr.chosen:hover {
+  background: #1b385d;
 }
-
-.adapter-panel td:nth-child(2)::before {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: #8fa6bf;
-  content: "";
+tr.stale {
+  color: var(--muted);
+  opacity: 0.74;
 }
-
-.adapter-panel .is-up td:nth-child(2)::before {
-  background: var(--success);
+#endpoints td,
+#endpoints th {
+  padding: 8px;
 }
-
-.adapter-panel .is-default td {
-  background: #164c96;
-  color: #fff;
+#endpoints {
+  min-width: 930px;
 }
-
-.adapter-panel .is-default:hover td {
-  background: #1b57a9;
+#endpoints :is(th, td):first-child {
+  padding-left: 20px;
+  width: 40px;
+}
+#endpoints td:nth-child(2) {
+  font-weight: 600;
+  color: #f0f5ff;
+  max-width: 195px;
+}
+#endpoints td:is(:nth-child(5), :nth-child(7)) {
+  max-width: 235px;
+  font-family: Consolas, monospace;
+}
+#endpoints td:last-child {
+  max-width: 170px;
+  padding-right: 17px;
+}
+#endpoints td:not(:nth-child(2)) {
+  font-size: 12.5px;
+}
+sup {
+  margin-left: 2px;
+  color: var(--muted);
+}
+.state,
+small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c2d1e7;
+  padding: 2px 8px;
+  background: #25344d;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.connected {
+  color: #56e0be;
+  background: #0e393b;
+}
+.listen,
+small {
+  color: #88c2ff;
+  background: #183960;
+}
+.udp {
+  color: #c3b1ff;
+  background: #302952;
+}
+small {
+  margin-right: 5px;
+}
+#adapterList tbody tr {
+  cursor: pointer;
+}
+#adapterList td button {
+  height: 22px;
+}
+#adapterList small {
+  margin-left: 6px;
+}
+#adapterList td {
+  max-width: none;
+}
+#historyBody td,
+#modalBody td {
+  max-width: none;
+}
+@media (max-width: 930px) {
+  #portsRoot {
+    max-height: 60vh;
+  }
 }

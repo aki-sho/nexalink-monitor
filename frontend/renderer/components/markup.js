@@ -8,8 +8,10 @@ export function escapeHtml(value) {
 }
 
 export function createDetailList(items) {
-  const rows = items.map(([label, value]) => `
+  const rows = items.map(
+    ([label, value]) => `
     <div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value === "" ? "—" : value)}</dd></div>
-  `);
+  `,
+  );
   return `<dl class="detail-list">${rows.join("")}</dl>`;
 }

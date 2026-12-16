@@ -1,0 +1,185 @@
+.utilities {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: auto;
+  color: #c0cfe5;
+}
+#help {
+  position: relative;
+}
+#helpButton svg {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  fill: none;
+  width: 19px;
+  height: 19px;
+}
+#helpButton[aria-expanded="true"] {
+  color: var(--blue);
+  background: #203652;
+}
+#helpMenu {
+  position: absolute;
+  z-index: 8;
+  right: 0;
+  top: calc(100% + 7px);
+  width: 215px;
+  padding: 6px;
+  border: 1px solid #394e6e;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 38px #0006;
+}
+#helpMenu button {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  justify-content: space-between;
+  height: 37px;
+  font-weight: 500;
+}
+#helpMenu button:is(:focus-visible, :hover) {
+  background: #243c5b;
+}
+#helpMenu button[data-help="update"] {
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  margin-top: 3px;
+}
+#helpMenu kbd {
+  font: inherit;
+  color: var(--muted);
+}
+#support {
+  width: min(570px, 92vw);
+}
+#support:has(.manual) {
+  width: min(705px, 92vw);
+}
+#supportBody {
+  overflow: auto;
+  padding: 4px;
+  scrollbar-gutter: stable;
+  margin-right: -12px;
+}
+#supportStatus {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#support .head {
+  padding-left: 4px;
+  margin-bottom: 8px;
+}
+#support .manual h3 {
+  color: var(--blue);
+  font-size: 15px;
+}
+#support .manual h3:first-child {
+  margin-top: 0;
+}
+#support .manual p {
+  color: #c4d2e6;
+  line-height: 1.8;
+  margin: 7px 0;
+}
+#support pre {
+  font:
+    13px/1.6 "Segoe UI",
+    sans-serif;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.support-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 5px 22px;
+  padding: 12px 15px;
+  border-radius: 8px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.support-meta dt,
+#reportCount {
+  color: var(--muted);
+  font-weight: 400;
+}
+#reportForm label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 7px;
+  font-weight: 600;
+}
+#reportForm label span {
+  color: var(--blue);
+  font-size: 11px;
+}
+#reportCount {
+  margin-left: auto;
+}
+#reportCategory {
+  width: 100%;
+  height: 38px;
+  margin-bottom: 17px;
+  font-size: 14px;
+}
+#reportMessage {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+  border-radius: 7px;
+  background: var(--field);
+  border: 1px solid #344661;
+  color: inherit;
+  font: inherit;
+  padding: 10px 12px;
+}
+#reportMessage::placeholder {
+  color: #899bb7;
+}
+#reportNote {
+  font-size: 13px;
+  line-height: 1.65;
+}
+#reportSend {
+  min-width: 85px;
+}
+@media (max-width: 975px) {
+  .bar {
+    gap: 15px;
+  }
+  #helpButton span,
+  #settingsButton span {
+    display: none;
+  }
+}
+@media (max-height: 590px) {
+  #support {
+    max-height: 96vh;
+    padding: 12px 18px;
+  }
+  #support .head {
+    margin-bottom: 3px;
+  }
+  #supportActions:not(:empty) {
+    margin-top: 10px;
+  }
+  #reportCategory {
+    margin-bottom: 9px;
+  }
+  #reportMessage {
+    height: 80px;
+  }
+  .support-meta {
+    gap: 2px 16px;
+    padding: 8px 12px;
+  }
+}

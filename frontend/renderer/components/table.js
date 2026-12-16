@@ -20,7 +20,7 @@ export function createTable(headers, rows, { label, emptyMessage, rowClass = () 
                 <tr class="${escapeHtml(rowClass(index))}">
                   ${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}
                 </tr>
-              `
+              `,
             )
             .join("")}
         </tbody>

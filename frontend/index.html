@@ -1,105 +1,256 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NexaLink Monitor</title>
-  <link rel="icon" href="./assets/nexalink-monitor.png" type="image/png" />
-  <link rel="stylesheet" href="./styles/base.css" />
-  <link rel="stylesheet" href="./styles/layout.css" />
-  <link rel="stylesheet" href="./styles/cards.css" />
-  <link rel="stylesheet" href="./styles/tables.css" />
-</head>
-<body>
-  <div id="overview" class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#overview">
-        <img src="./assets/nexalink-monitor.png" width="52" height="52" alt="" />
-        <span>NexaLink <br />Monitor</span>
-      </a>
-
-      <nav class="sidebar-nav" aria-label="画面内の移動">
-        <a href="#overview" aria-current="location">
-          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#home"></use></svg>
-          概要
-        </a>
-        <a href="#adapters">
-          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#adapters"></use></svg>
-          アダプター一覧
-        </a>
-        <a href="#ip-dns">
-          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#globe"></use></svg>
-          IP / DNS
-        </a>
-        <a href="#connections">
-          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#connections"></use></svg>
-          接続中の通信
-        </a>
-        <a href="#about">
-          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#info"></use></svg>
-          About
-        </a>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NexaLink Monitor</title>
+    <link rel="icon" href="./assets/nexalink-monitor.png" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/layout.css" />
+    <link rel="stylesheet" href="./styles/cards.css" />
+    <link rel="stylesheet" href="./styles/tables.css" />
+    <link rel="stylesheet" href="./styles/help.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="#overview"
+        ><img src="./assets/nexalink-monitor.png" width="35" height="35" alt="" />NexaLink
+        <span>Monitor</span></a
+      >
+      <nav aria-label="メイン">
+        <a href="#overview" aria-current="page"
+          ><svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#chart" /></svg
+          >通信モニター</a
+        >
+        <a href="#adapters"
+          ><svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#adapters" /></svg
+          >アダプター</a
+        >
+        <a href="#history"
+          ><svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#history" /></svg>保存履歴</a
+        >
       </nav>
-    </aside>
-
-    <main class="app-main">
-      <header class="app-header">
-        <div>
-          <h1>ネットワークの状態</h1>
-          <p>この PC のネットワーク設定と接続情報を確認できます。</p>
+      <div class="utilities">
+        <button id="settingsButton" class="bare" title="設定・バージョン情報" aria-label="設定">
+          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#settings" /></svg
+          ><span>設定</span>
+        </button>
+        <div id="help">
+          <button
+            id="helpButton"
+            class="bare"
+            aria-expanded="false"
+            aria-controls="helpMenu"
+            title="ヘルプ"
+            aria-label="ヘルプ"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9 9a3 3 0 1 1 4.6 2.5C12.5 12.2 12 12.6 12 14M12 17h.01" />
+            </svg>
+            <span>ヘルプ</span>
+          </button>
+          <div id="helpMenu" role="group" aria-label="ヘルプ" hidden>
+            <button data-help="manual">操作マニュアル<kbd>F1</kbd></button>
+            <button data-help="bug">不具合報告</button>
+            <button data-help="feedback">ご意見・ご要望</button>
+            <button data-help="update">アップデートの確認</button>
+            <button data-help="about">バージョン情報</button>
+          </div>
         </div>
-        <div class="header-actions">
-          <span id="refreshStatus" class="refresh-status" data-state="loading" role="status">取得中…</span>
-          <button id="reloadButton" class="reload-button" type="button" disabled>
-            <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#refresh"></use></svg>
-            <span>再取得</span>
+      </div>
+    </header>
+    <main>
+      <div class="toolbar">
+        <div class="title">
+          <h1 id="title">通信モニター</h1>
+          <span id="refreshStatus" role="status">準備中</span>
+        </div>
+        <div class="actions">
+          <span class="last">最終取得 <time id="lastTime">—</time></span>
+          <label class="interval"
+            >自動更新<select id="interval" aria-label="自動更新の間隔">
+              <option value="1">1 秒</option>
+              <option value="2">2 秒</option>
+              <option value="5" selected>5 秒</option>
+              <option value="10">10 秒</option>
+              <option value="30">30 秒</option>
+              <option value="60">1 分</option>
+              <option value="300">5 分</option>
+            </select></label
+          >
+          <button id="pauseButton">
+            <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#pause" /></svg>一時停止
+          </button>
+          <button id="reloadButton" title="今すぐ再取得" aria-label="再取得" disabled>
+            <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#refresh" /></svg>
+          </button>
+          <button id="saveButton" class="primary" disabled>
+            <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#save" /></svg>履歴に保存
           </button>
         </div>
-      </header>
-
-      <div class="dashboard">
-        <p id="refreshError" class="error-message" role="alert" hidden></p>
-        <section id="summaryRoot" aria-label="ネットワークの概要"></section>
-
-        <section id="adapters" class="panel adapter-panel" aria-labelledby="adaptersHeading">
-          <h2 id="adaptersHeading">アダプター一覧</h2>
-          <div id="adaptersRoot"></div>
-        </section>
-
-        <div class="details-grid">
-          <section id="ip-dns" class="panel" aria-labelledby="ipDnsHeading">
-            <h2 id="ipDnsHeading">IP / DNS</h2>
-            <div id="ipDnsRoot"></div>
+      </div>
+      <div id="refreshError" class="error" role="alert" hidden></div>
+      <section id="overview" aria-label="通信モニター">
+        <div class="overview-grid">
+          <section class="panel traffic">
+            <div class="head">
+              <h2>通信速度</h2>
+              <select id="trafficAdapter" aria-label="速度の対象アダプター"></select>
+            </div>
+            <div class="rates" id="rates"></div>
+            <div id="graph"></div>
           </section>
-
-          <section class="panel" aria-labelledby="connectionSummaryHeading">
-            <h2 id="connectionSummaryHeading">TCP の接続状態</h2>
-            <div id="connectionSummaryRoot"></div>
+          <section class="panel network">
+            <div class="head">
+              <h2>ネットワーク情報</h2>
+              <a href="#adapters" id="detailsLink">詳細を見る ›</a>
+            </div>
+            <dl id="summaryRoot"></dl>
+            <div class="public">
+              <span>公開 IPv4</span><span id="publicIp">照会オフ</span
+              ><button id="publicButton" class="link">設定</button>
+            </div>
+            <p class="warning" id="publicError" role="status" hidden></p>
           </section>
         </div>
-
-        <section id="connections" class="panel connections-panel" aria-labelledby="connectionsHeading">
-          <div class="panel-header">
-            <h2 id="connectionsHeading">接続中の通信</h2>
-            <span id="connectionListCount" class="panel-note"></span>
-          </div>
-          <div id="portsRoot"></div>
-        </section>
-
-        <section id="about" class="panel" aria-labelledby="aboutHeading">
-          <h2 id="aboutHeading">About</h2>
-          <div class="about-box">
-            <img src="./assets/nexalink-monitor.png" width="48" height="48" alt="" />
-            <div>
-              <p class="about-name">NexaLink Monitor <span id="appVersion" class="about-version"></span></p>
-              <p>Windows 用ネットワークモニター</p>
+        <section id="connections" class="panel">
+          <div class="head connection-title">
+            <h2>通信一覧 <span id="connectionListCount"></span></h2>
+            <button id="changes" class="bare" disabled>前回との差分</button>
+            <div class="row-actions">
+              <label class="check" title="CSV と選択行のコピーに適用"
+                ><svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#lock" /></svg
+                ><input id="mask" type="checkbox" checked />マスキング</label
+              >
+              <button id="copy" disabled>
+                <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#copy" /></svg
+                >選択行コピー
+              </button>
+              <button id="csv">
+                <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#export" /></svg>CSV 出力
+              </button>
             </div>
           </div>
+          <div class="filterbar">
+            <label class="search"
+              ><svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#search" /></svg
+              ><input
+                type="search"
+                id="query"
+                aria-label="通信を検索"
+                placeholder="プロセス、IP、ポート、PID を検索"
+            /></label>
+            <select id="protocol" aria-label="プロトコル">
+              <option value="">TCP / UDP</option>
+              <option>TCP</option>
+              <option>UDP</option>
+            </select>
+            <select id="state" aria-label="通信状態"></select>
+            <select id="adapter" aria-label="アダプターで絞り込み">
+              <option value="">すべてのアダプター</option>
+            </select>
+            <button id="more" aria-expanded="false" aria-controls="moreFilters">
+              <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#filter" /></svg>詳細
+            </button>
+            <button id="clear" class="link">クリア</button>
+          </div>
+          <div id="moreFilters" class="filterbar" hidden>
+            <label
+              >ポート<input id="port" type="text" inputmode="numeric" maxlength="5" placeholder="完全一致"
+            /></label>
+            <label
+              >PID<input id="pid" type="text" inputmode="numeric" maxlength="10" placeholder="完全一致"
+            /></label>
+            <label
+              >前回との差分<select id="change">
+                <option value="">すべて</option>
+                <option>追加</option>
+                <option>変化</option>
+              </select></label
+            >
+          </div>
+          <div class="counts" id="counts"></div>
+          <div id="portsRoot" class="table-wrap" role="region" tabindex="0" aria-label="TCP / UDP 明細">
+            <table id="endpoints">
+              <thead>
+                <tr id="columns"></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div id="pageNav" class="pager" hidden>
+            <span id="pageInfo"></span><button id="prev">前へ</button
+            ><select id="page" aria-label="表示ページ"></select
+            ><button id="next">次へ</button>
+          </div>
         </section>
-      </div>
+      </section>
+      <section id="adapters" hidden>
+        <section class="panel">
+          <div class="head">
+            <h2>アダプター一覧 <span id="adapterCount"></span></h2>
+            <button id="adapterCsv">
+              <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#export" /></svg>CSV 出力
+            </button>
+          </div>
+          <div class="table-wrap" tabindex="0" id="adapterList" aria-label="ネットワークアダプター"></div>
+        </section>
+        <section class="panel">
+          <div class="head">
+            <h2 id="adapterHeading">IP / DNS と統計</h2>
+            <button id="linkAdapter" class="primary" disabled>
+              <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#connections" /></svg
+              >この通信を表示
+            </button>
+          </div>
+          <div id="adapterInfo"></div>
+        </section>
+      </section>
+      <section id="history" hidden>
+        <section class="panel">
+          <div class="head">
+            <h2>保存した取得結果</h2>
+            <button id="deleteSnapshot">選択した履歴を削除</button>
+          </div>
+          <p>
+            この PC のデータ領域に直近30件を保存します。過去の設定や通信を確認し、2つの時点を比較できます。
+          </p>
+          <div class="history-controls">
+            <label>保存履歴<select id="from"></select></label>
+            <label>比較先<select id="to"></select></label>
+            <button class="primary" id="compare">比較する</button>
+            <button id="historyCsv">
+              <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#export" /></svg>保存分を
+              CSV 出力
+            </button>
+          </div>
+          <div id="historyBody"></div>
+        </section>
+      </section>
     </main>
-  </div>
-
-  <script type="module" src="./renderer/renderer.js"></script>
-</body>
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <div class="head">
+        <h2 id="modalTitle"></h2>
+        <button id="close" class="bare" aria-label="閉じる">
+          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#close" /></svg>
+        </button>
+      </div>
+      <div id="modalBody"></div>
+      <div class="dialog-actions" id="modalActions"></div>
+    </dialog>
+    <dialog id="support" aria-labelledby="supportTitle">
+      <div class="head">
+        <h2 id="supportTitle"></h2>
+        <button id="supportClose" class="bare" aria-label="閉じる">
+          <svg class="icon" aria-hidden="true"><use href="./assets/ui-icons.svg#close" /></svg>
+        </button>
+      </div>
+      <div id="supportBody"></div>
+      <div id="supportStatus" role="status" aria-live="polite" hidden></div>
+      <div id="supportActions" class="dialog-actions"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./renderer/renderer.js"></script>
+  </body>
 </html>

@@ -15,8 +15,15 @@ if (-not $SelfSigned -and $certificate.Subject -eq $certificate.Issuer) {
 if ($TimestampUrl -notmatch '^https?://') {
   throw 'An HTTP(S) timestamp server is required.'
 }
-$signature = Set-AuthenticodeSignature -LiteralPath $FilePath -Certificate $certificate `
-  -HashAlgorithm SHA256 -IncludeChain All -TimestampServer $TimestampUrl
+# The timestamp service may return a signed file without a countersignature.
+# Retry only this condition and always verify the final signer and timestamp.
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+  $signature = Set-AuthenticodeSignature -LiteralPath $FilePath -Certificate $certificate `
+    -HashAlgorithm SHA256 -IncludeChain All -TimestampServer $TimestampUrl
+  if ($signature.TimeStamperCertificate -or $attempt -eq 3) { break }
+  Write-Warning "Timestamp missing, retrying signing (attempt $attempt of 3)."
+  Start-Sleep -Seconds (2 * $attempt)
+}
 Assert-ReleaseSignature -LiteralPath $FilePath -Thumbprint $certificate.Thumbprint `
   -SelfSigned:$SelfSigned -RequireTimestamp | Out-Null
 Write-Output "Signed: $FilePath"
