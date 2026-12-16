@@ -114,10 +114,7 @@ $(if ($SelfSigned) { 'This certificate is self-signed. Windows does not trust th
     $hash = Get-ReleaseSha256 -LiteralPath $artifact
     Set-Content -LiteralPath "$artifact.sha256" -Value "$hash  $name" -Encoding ascii -NoNewline
   }
-  # Scan the signed artifacts and the uncompressed ZIP contents before publishing.
-  $scanFiles = @(Get-ChildItem -LiteralPath $stagingRoot -File -Recurse | Select-Object -ExpandProperty FullName)
-  & node (Join-Path $PSScriptRoot 'check-distribution.mjs') @scanFiles
-  if ($LASTEXITCODE -ne 0) { throw "Distribution privacy check failed (exit $LASTEXITCODE)." }
+  & (Join-Path $PSScriptRoot 'test-distribution-privacy.ps1') -Directory $stagingRoot
   & (Join-Path $PSScriptRoot 'test-package.ps1') -Directory $stagingRoot -Version $version -Thumbprint $certificate.Thumbprint -SelfSigned:$SelfSigned
   # Publish verified files only; preserve other releases and PortableData.
   Get-ChildItem -LiteralPath $stagingRoot -File | ForEach-Object {
